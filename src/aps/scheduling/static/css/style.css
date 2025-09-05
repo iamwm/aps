@@ -1,0 +1,40 @@
+
+/* 自定义样式 */
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+.card:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    transition: box-shadow 0.15s ease-in-out;
+}
+
+.navbar-brand {
+    font-weight: bold;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+}
+
+.btn {
+    border-radius: 0.375rem;
+}
+
+.status-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.status-pending { background-color: #ffc107; color: #000; }
+.status-confirmed { background-color: #17a2b8; color: #fff; }
+.status-in-production { background-color: #28a745; color: #fff; }
+.status-completed { background-color: #6c757d; color: #fff; }
+
+.equipment-idle { color: #6c757d; }
+.equipment-running { color: #28a745; }
+.equipment-maintenance { color: #ffc107; }
+.equipment-broken { color: #dc3545; }
+        

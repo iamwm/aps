@@ -1,0 +1,227 @@
+
+{% extends "base.html" %}
+
+{% block title %}仪表板 - APS生产排程系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="bi bi-speedometer2"></i> 系统仪表板
+        </h1>
+    </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="totalOrders">0</h4>
+                        <p class="card-text">总订单数</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-file-text fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="totalEquipment">0</h4>
+                        <p class="card-text">设备总数</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-gear fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="pendingOrders">0</h4>
+                        <p class="card-text">待处理订单</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-clock fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="activeEquipment">0</h4>
+                        <p class="card-text">运行设备</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-play-circle fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 图表区域 -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">设备利用率</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="equipmentUtilizationChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">订单状态分布</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="orderStatusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 最近活动 -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">最近订单</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>订单号</th>
+                                <th>客户</th>
+                                <th>状态</th>
+                                <th>交期</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentOrders">
+                            <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">设备状态</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>设备名称</th>
+                                <th>状态</th>
+                                <th>利用率</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipmentStatus">
+                            <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboardData();
+    loadCharts();
+    
+    // 每30秒刷新数据
+    setInterval(function() {
+        loadDashboardData();
+    }, 30000);
+});
+
+async function loadDashboardData() {
+    try {
+        const response = await fetch('/api/statistics');
+        const stats = await response.json();
+        
+        document.getElementById('totalOrders').textContent = stats.total_orders || 0;
+        document.getElementById('totalEquipment').textContent = stats.total_equipment || 0;
+        document.getElementById('pendingOrders').textContent = stats.pending_orders || 0;
+        document.getElementById('active_equipment').textContent = stats.active_equipment || 0;
+        
+        loadRecentOrders();
+        loadEquipmentStatus();
+    } catch (error) {
+        console.error('加载仪表板数据失败:', error);
+    }
+}
+
+function loadCharts() {
+    // 设备利用率图表
+    const ctx1 = document.getElementById('equipmentUtilizationChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+            labels: ['运行中', '空闲', '维护中', '故障'],
+            datasets: [{
+                data: [60, 25, 10, 5],
+                backgroundColor: ['#28a745', '#6c757d', '#ffc107', '#dc3545']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+    
+    // 订单状态图表
+    const ctx2 = document.getElementById('orderStatusChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'bar',
+        data: {
+            labels: ['待处理', '已确认', '生产中', '已完成'],
+            datasets: [{
+                label: '订单数量',
+                data: [12, 8, 15, 25],
+                backgroundColor: ['#ffc107', '#17a2b8', '#28a745', '#6c757d']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}
+        

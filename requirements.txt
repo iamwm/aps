@@ -1,0 +1,13 @@
+# 核心依赖
+click>=8.0.0
+pydantic>=1.8.0
+loguru>=0.6.0
+
+# Web框架依赖
+fastapi>=0.68.0
+uvicorn>=0.15.0
+jinja2>=3.0.0
+
+# 可选依赖
+requests>=2.25.0
+aiohttp>=3.8.0

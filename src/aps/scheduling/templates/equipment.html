@@ -1,0 +1,260 @@
+
+{% extends "base.html" %}
+
+{% block title %}设备管理 - APS生产排程系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="bi bi-gear"></i> 设备管理</h1>
+            <button class="btn btn-primary" onclick="showCreateEquipmentModal()">
+                <i class="bi bi-plus-circle"></i> 添加设备
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 设备列表 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>设备名称</th>
+                                <th>设备编码</th>
+                                <th>设备类型</th>
+                                <th>产能</th>
+                                <th>效率</th>
+                                <th>状态</th>
+                                <th>位置</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipmentTable">
+                            <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadEquipment();
+});
+
+async function loadEquipment() {
+    try {
+        const response = await fetch('/api/equipment');
+        const equipment = await response.json();
+        displayEquipment(equipment);
+    } catch (error) {
+        console.error('加载设备失败:', error);
+        showToast('加载设备失败', 'error');
+    }
+}
+
+function displayEquipment(equipment) {
+    const tbody = document.getElementById('equipmentTable');
+    tbody.innerHTML = '';
+    
+    equipment.forEach(eq => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${eq.name}</td>
+            <td>${eq.code}</td>
+            <td>${eq.type}</td>
+            <td>${eq.capacity} 件/小时</td>
+            <td>${(eq.efficiency * 100).toFixed(1)}%</td>
+            <td><span class="badge bg-${getEquipmentStatusColor(eq.status)}">${getEquipmentStatusText(eq.status)}</span></td>
+            <td>${eq.location || '-'}</td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="editEquipment('${eq.id}')">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteEquipment('${eq.id}')">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function showCreateEquipmentModal() {
+    const modal = new bootstrap.Modal(document.getElementById('commonModal'));
+    document.getElementById('modalTitle').textContent = '添加设备';
+    document.getElementById('modalBody').innerHTML = `
+        <form id="equipmentForm">
+            <div class="mb-3">
+                <label class="form-label">设备名称</label>
+                <input type="text" class="form-control" name="name" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">设备编码</label>
+                <input type="text" class="form-control" name="code" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">设备类型</label>
+                <input type="text" class="form-control" name="type" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">产能 (件/小时)</label>
+                <input type="number" class="form-control" name="capacity" min="1" step="0.1" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">效率系数</label>
+                <input type="number" class="form-control" name="efficiency" min="0.1" max="1" step="0.1" value="1.0" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">设备位置</label>
+                <input type="text" class="form-control" name="location">
+            </div>
+        </form>
+    `;
+    
+    // 设置保存按钮事件
+    document.getElementById('modalSave').onclick = saveEquipment;
+    
+    modal.show();
+}
+
+async function saveEquipment() {
+    const form = document.getElementById('equipmentForm');
+    const formData = new FormData(form);
+    const equipmentData = Object.fromEntries(formData);
+    
+    // 转换数据类型
+    equipmentData.capacity = parseFloat(equipmentData.capacity);
+    equipmentData.efficiency = parseFloat(equipmentData.efficiency);
+    
+    try {
+        const response = await fetch('/api/equipment', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(equipmentData)
+        });
+        
+        if (response.ok) {
+            showToast('设备添加成功', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('commonModal')).hide();
+            loadEquipment();
+        } else {
+            throw new Error('添加设备失败');
+        }
+    } catch (error) {
+        console.error('保存设备失败:', error);
+        showToast('保存设备失败', 'error');
+    }
+}
+
+async function editEquipment(equipmentId) {
+    try {
+        // 获取设备信息
+        const response = await fetch(`/api/equipment/${equipmentId}`);
+        const equipment = await response.json();
+        
+        const modal = new bootstrap.Modal(document.getElementById('commonModal'));
+        document.getElementById('modalTitle').textContent = '编辑设备';
+        document.getElementById('modalBody').innerHTML = `
+            <form id="equipmentForm">
+                <div class="mb-3">
+                    <label class="form-label">设备名称</label>
+                    <input type="text" class="form-control" name="name" value="${equipment.name}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">设备编码</label>
+                    <input type="text" class="form-control" name="code" value="${equipment.code}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">设备类型</label>
+                    <input type="text" class="form-control" name="type" value="${equipment.type}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">产能 (件/小时)</label>
+                    <input type="number" class="form-control" name="capacity" value="${equipment.capacity}" min="1" step="0.1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">效率系数</label>
+                    <input type="number" class="form-control" name="efficiency" value="${equipment.efficiency}" min="0.1" max="1" step="0.1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">设备位置</label>
+                    <input type="text" class="form-control" name="location" value="${equipment.location || ''}">
+                </div>
+            </form>
+        `;
+        
+        // 设置保存按钮事件
+        document.getElementById('modalSave').onclick = () => updateEquipment(equipmentId);
+        
+        modal.show();
+    } catch (error) {
+        console.error('加载设备信息失败:', error);
+        showToast('加载设备信息失败', 'error');
+    }
+}
+
+async function updateEquipment(equipmentId) {
+    const form = document.getElementById('equipmentForm');
+    const formData = new FormData(form);
+    const equipmentData = Object.fromEntries(formData);
+    
+    // 转换数据类型
+    equipmentData.capacity = parseFloat(equipmentData.capacity);
+    equipmentData.efficiency = parseFloat(equipmentData.efficiency);
+    
+    try {
+        const response = await fetch(`/equipment/${equipmentId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(equipmentData)
+        });
+        
+        if (response.ok) {
+            showToast('设备更新成功', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('commonModal')).hide();
+            loadEquipment();
+        } else {
+            throw new Error('更新设备失败');
+        }
+    } catch (error) {
+        console.error('更新设备失败:', error);
+        showToast('更新设备失败', 'error');
+    }
+}
+
+async function deleteEquipment(equipmentId) {
+    if (confirm('确定要删除这个设备吗？')) {
+        try {
+            const response = await fetch(`/equipment/${equipmentId}`, {
+                method: 'DELETE'
+            });
+            
+            if (response.ok) {
+                showToast('设备删除成功', 'success');
+                loadEquipment();
+            } else {
+                throw new Error('删除设备失败');
+            }
+        } catch (error) {
+            console.error('删除设备失败:', error);
+            showToast('删除设备失败', 'error');
+        }
+    }
+}
+</script>
+{% endblock %}
+        

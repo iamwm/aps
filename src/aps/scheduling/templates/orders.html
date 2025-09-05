@@ -1,0 +1,351 @@
+
+{% extends "base.html" %}
+
+{% block title %}订单管理 - APS生产排程系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="bi bi-file-text"></i> 订单管理</h1>
+            <button class="btn btn-primary" onclick="showCreateOrderModal()">
+                <i class="bi bi-plus-circle"></i> 新建订单
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 筛选和搜索 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <select class="form-select" id="statusFilter" onchange="filterOrders()">
+            <option value="">全部状态</option>
+            <option value="pending">待处理</option>
+            <option value="confirmed">已确认</option>
+            <option value="in_production">生产中</option>
+            <option value="completed">已完成</option>
+            <option value="cancelled">已取消</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" id="priorityFilter" onchange="filterOrders()">
+            <option value="">全部优先级</option>
+            <option value="urgent">紧急</option>
+            <option value="high">高</option>
+            <option value="normal">普通</option>
+            <option value="low">低</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <input type="text" class="form-control" id="searchInput" placeholder="搜索订单号或客户名称" onkeyup="filterOrders()">
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+            <i class="bi bi-arrow-clockwise"></i> 重置
+        </button>
+    </div>
+</div>
+
+<!-- 订单列表 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>订单号</th>
+                                <th>客户名称</th>
+                                <th>产品</th>
+                                <th>数量</th>
+                                <th>优先级</th>
+                                <th>交期</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersTable">
+                            <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadOrders();
+});
+
+async function loadOrders() {
+    try {
+        const response = await fetch('/api/orders');
+        const orders = await response.json();
+        displayOrders(orders);
+    } catch (error) {
+        console.error('加载订单失败:', error);
+        showToast('加载订单失败', 'error');
+    }
+}
+
+function displayOrders(orders) {
+    const tbody = document.getElementById('ordersTable');
+    tbody.innerHTML = '';
+    
+    orders.forEach(order => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${order.order_number}</td>
+            <td>${order.customer_name}</td>
+            <td>${order.product_id.substring(0, 8)}...</td>
+            <td>${order.quantity}</td>
+            <td><span class="badge bg-${getPriorityColor(order.priority)}">${getPriorityText(order.priority)}</span></td>
+            <td>${formatDate(order.due_date)}</td>
+            <td><span class="badge bg-${getStatusColor(order.status)}">${getStatusText(order.status)}</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="editOrder('${order.id}')">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteOrder('${order.id}')">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function showCreateOrderModal() {
+    const modal = new bootstrap.Modal(document.getElementById('commonModal'));
+    document.getElementById('modalTitle').textContent = '新建订单';
+    document.getElementById('modalBody').innerHTML = `
+        <form id="orderForm">
+            <div class="mb-3">
+                <label class="form-label">订单号</label>
+                <input type="text" class="form-control" name="order_number" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">客户名称</label>
+                <input type="text" class="form-control" name="customer_name" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">产品</label>
+                <select class="form-select" name="product_id" required>
+                    <option value="">请选择产品</option>
+                    <!-- 动态加载产品选项 -->
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">数量</label>
+                <input type="number" class="form-control" name="quantity" min="1" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">优先级</label>
+                <select class="form-select" name="priority">
+                    <option value="normal">普通</option>
+                    <option value="high">高</option>
+                    <option value="urgent">紧急</option>
+                    <option value="low">低</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">交期</label>
+                <input type="datetime-local" class="form-control" name="due_date" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">备注</label>
+                <textarea class="form-control" name="notes" rows="3"></textarea>
+            </div>
+        </form>
+    `;
+    
+    // 加载产品选项
+    loadProductOptions();
+    
+    // 设置保存按钮事件
+    document.getElementById('modalSave').onclick = saveOrder;
+    
+    modal.show();
+}
+
+async function loadProductOptions() {
+    try {
+        const response = await fetch('/api/products');
+        const products = await response.json();
+        const select = document.querySelector('select[name="product_id"]');
+        
+        products.forEach(product => {
+            const option = document.createElement('option');
+            option.value = product.id;
+            option.textContent = product.name;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('加载产品失败:', error);
+    }
+}
+
+async function saveOrder() {
+    const form = document.getElementById('orderForm');
+    const formData = new FormData(form);
+    const orderData = Object.fromEntries(formData);
+    
+    try {
+        const response = await fetch('/api/orders', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(orderData)
+        });
+        
+        if (response.ok) {
+            showToast('订单创建成功', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('commonModal')).hide();
+            loadOrders();
+        } else {
+            throw new Error('创建订单失败');
+        }
+    } catch (error) {
+        console.error('保存订单失败:', error);
+        showToast('保存订单失败', 'error');
+    }
+}
+
+function filterOrders() {
+    // 实现订单筛选逻辑
+    console.log('筛选订单');
+}
+
+function resetFilters() {
+    document.getElementById('statusFilter').value = '';
+    document.getElementById('priorityFilter').value = '';
+    document.getElementById('searchInput').value = '';
+    loadOrders();
+}
+
+async function editOrder(orderId) {
+    try {
+        // 获取订单信息
+        const response = await fetch(`/api/orders/${orderId}`);
+        const order = await response.json();
+        
+        const modal = new bootstrap.Modal(document.getElementById('commonModal'));
+        document.getElementById('modalTitle').textContent = '编辑订单';
+        document.getElementById('modalBody').innerHTML = `
+            <form id="orderForm">
+                <div class="mb-3">
+                    <label class="form-label">订单号</label>
+                    <input type="text" class="form-control" name="order_number" value="${order.order_number}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">客户名称</label>
+                    <input type="text" class="form-control" name="customer_name" value="${order.customer_name}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">产品</label>
+                    <select class="form-select" name="product_id" required>
+                        <option value="">请选择产品</option>
+                        <!-- 动态加载产品选项 -->
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">数量</label>
+                    <input type="number" class="form-control" name="quantity" value="${order.quantity}" min="1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">优先级</label>
+                    <select class="form-select" name="priority">
+                        <option value="normal" ${order.priority === 'normal' ? 'selected' : ''}>普通</option>
+                        <option value="high" ${order.priority === 'high' ? 'selected' : ''}>高</option>
+                        <option value="urgent" ${order.priority === 'urgent' ? 'selected' : ''}>紧急</option>
+                        <option value="low" ${order.priority === 'low' ? 'selected' : ''}>低</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">交期</label>
+                    <input type="datetime-local" class="form-control" name="due_date" value="${formatDateTimeForInput(order.due_date)}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">备注</label>
+                    <textarea class="form-control" name="notes" rows="3">${order.notes || ''}</textarea>
+                </div>
+            </form>
+        `;
+        
+        // 加载产品选项
+        await loadProductOptions();
+        
+        // 设置选中的产品
+        const productSelect = document.querySelector('select[name="product_id"]');
+        productSelect.value = order.product_id;
+        
+        // 设置保存按钮事件
+        document.getElementById('modalSave').onclick = () => updateOrder(orderId);
+        
+        modal.show();
+    } catch (error) {
+        console.error('加载订单信息失败:', error);
+        showToast('加载订单信息失败', 'error');
+    }
+}
+
+async function updateOrder(orderId) {
+    const form = document.getElementById('orderForm');
+    const formData = new FormData(form);
+    const orderData = Object.fromEntries(formData);
+    
+    try {
+        const response = await fetch(`/orders/${orderId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(orderData)
+        });
+        
+        if (response.ok) {
+            showToast('订单更新成功', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('commonModal')).hide();
+            loadOrders();
+        } else {
+            throw new Error('更新订单失败');
+        }
+    } catch (error) {
+        console.error('更新订单失败:', error);
+        showToast('更新订单失败', 'error');
+    }
+}
+
+async function deleteOrder(orderId) {
+    if (confirm('确定要删除这个订单吗？')) {
+        try {
+            const response = await fetch(`/orders/${orderId}`, {
+                method: 'DELETE'
+            });
+            
+            if (response.ok) {
+                showToast('订单删除成功', 'success');
+                loadOrders();
+            } else {
+                throw new Error('删除订单失败');
+            }
+        } catch (error) {
+            console.error('删除订单失败:', error);
+            showToast('删除订单失败', 'error');
+        }
+    }
+}
+
+function formatDateTimeForInput(dateString) {
+    const date = new Date(dateString);
+    return date.toISOString().slice(0, 16);
+}
+</script>
+{% endblock %}
+        

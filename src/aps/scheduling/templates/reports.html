@@ -1,0 +1,285 @@
+
+{% extends "base.html" %}
+
+{% block title %}报表分析 - APS生产排程系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="bi bi-graph-up"></i> 报表分析
+        </h1>
+    </div>
+</div>
+
+<!-- 报表选择 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <i class="bi bi-bar-chart fs-1 text-primary mb-3"></i>
+                <h5>生产统计</h5>
+                <p class="text-muted">生产效率和产能分析</p>
+                <button class="btn btn-primary" onclick="showProductionReport()">查看报表</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <i class="bi bi-pie-chart fs-1 text-success mb-3"></i>
+                <h5>设备利用率</h5>
+                <p class="text-muted">设备使用情况分析</p>
+                <button class="btn btn-success" onclick="showEquipmentReport()">查看报表</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <i class="bi bi-clock fs-1 text-warning mb-3"></i>
+                <h5>交期分析</h5>
+                <p class="text-muted">订单交期达成情况</p>
+                <button class="btn btn-warning" onclick="showDeliveryReport()">查看报表</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <i class="bi bi-graph-down fs-1 text-info mb-3"></i>
+                <h5>成本分析</h5>
+                <p class="text-muted">生产成本和效率分析</p>
+                <button class="btn btn-info" onclick="showCostReport()">查看报表</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 报表内容区域 -->
+<div class="row" id="reportContent" style="display: none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0" id="reportTitle">报表标题</h5>
+            </div>
+            <div class="card-body">
+                <div id="reportBody">
+                    <!-- 动态加载报表内容 -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showProductionReport() {
+    document.getElementById('reportTitle').textContent = '生产统计报表';
+    document.getElementById('reportBody').innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <canvas id="productionChart"></canvas>
+            </div>
+            <div class="col-md-6">
+                <h6>生产指标</h6>
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>总产量</span>
+                        <span class="badge bg-primary">1,250 件</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>平均效率</span>
+                        <span class="badge bg-success">85.6%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>完成率</span>
+                        <span class="badge bg-info">92.3%</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    `;
+    showReport();
+    loadProductionChart();
+}
+
+function showEquipmentReport() {
+    document.getElementById('reportTitle').textContent = '设备利用率报表';
+    document.getElementById('reportBody').innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <canvas id="equipmentChart"></canvas>
+            </div>
+            <div class="col-md-6">
+                <h6>设备状态</h6>
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>运行中</span>
+                        <span class="badge bg-success">6 台</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>空闲</span>
+                        <span class="badge bg-secondary">2 台</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>维护中</span>
+                        <span class="badge bg-warning">1 台</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    `;
+    showReport();
+    loadEquipmentChart();
+}
+
+function showDeliveryReport() {
+    document.getElementById('reportTitle').textContent = '交期分析报表';
+    document.getElementById('reportBody').innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <canvas id="deliveryChart"></canvas>
+            </div>
+            <div class="col-md-6">
+                <h6>交期统计</h6>
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>按时交付</span>
+                        <span class="badge bg-success">85%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>延期交付</span>
+                        <span class="badge bg-warning">12%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>提前交付</span>
+                        <span class="badge bg-info">3%</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    `;
+    showReport();
+    loadDeliveryChart();
+}
+
+function showCostReport() {
+    document.getElementById('reportTitle').textContent = '成本分析报表';
+    document.getElementById('reportBody').innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <canvas id="costChart"></canvas>
+            </div>
+            <div class="col-md-6">
+                <h6>成本构成</h6>
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>人工成本</span>
+                        <span class="badge bg-primary">45%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>设备成本</span>
+                        <span class="badge bg-success">30%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>材料成本</span>
+                        <span class="badge bg-warning">25%</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    `;
+    showReport();
+    loadCostChart();
+}
+
+function showReport() {
+    document.getElementById('reportContent').style.display = 'block';
+    document.getElementById('reportContent').scrollIntoView({ behavior: 'smooth' });
+}
+
+function loadProductionChart() {
+    const ctx = document.getElementById('productionChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+            datasets: [{
+                label: '产量',
+                data: [1200, 1350, 1100, 1500, 1400, 1600],
+                borderColor: 'rgb(75, 192, 192)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+}
+
+function loadEquipmentChart() {
+    const ctx = document.getElementById('equipmentChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['运行中', '空闲', '维护中'],
+            datasets: [{
+                data: [6, 2, 1],
+                backgroundColor: ['#28a745', '#6c757d', '#ffc107']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+}
+
+function loadDeliveryChart() {
+    const ctx = document.getElementById('deliveryChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['按时', '延期', '提前'],
+            datasets: [{
+                label: '交付情况',
+                data: [85, 12, 3],
+                backgroundColor: ['#28a745', '#ffc107', '#17a2b8']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+}
+
+function loadCostChart() {
+    const ctx = document.getElementById('costChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: ['人工成本', '设备成本', '材料成本'],
+            datasets: [{
+                data: [45, 30, 25],
+                backgroundColor: ['#007bff', '#28a745', '#ffc107']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+}
+</script>
+{% endblock %}
+        
